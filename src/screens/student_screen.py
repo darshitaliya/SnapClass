@@ -1,18 +1,25 @@
+import time
+from html import escape
+
 import streamlit as st
 
-from src.ui.base_layout import style_background_dashboard, style_base_layout
-
-from src.components.header import header_dashboard
-from src.components.footer import footer_dashboard
-from PIL import Image
-import numpy as np
-from src.pipelines.face_pipeline import predict_attendance, get_face_embeddings, train_classifier
-from src.pipelines.voice_pipeline import get_voice_embedding
-from src.database.db import get_all_students, create_student, get_student_subjects, get_student_attendance, unenroll_student_to_subject
-import time
-
 from src.components.dialog_enroll import enroll_dialog
+from src.components.footer import footer_dashboard
+from src.components.header import header_dashboard
 from src.components.subject_card import subject_card
+from src.database.db import (
+    create_student,
+    get_all_students,
+    get_student_attendance,
+    get_student_subjects,
+    unenroll_student_to_subject,
+)
+from src.pipelines.face_pipeline import get_face_embeddings, predict_attendance, train_classifier
+from src.pipelines.voice_pipeline import get_voice_embedding
+from src.session import go_home, logout
+from src.ui.base_layout import style_background_dashboard, style_base_layout
+from src.utils import load_image, to_array
+
 
 def student_dashboard():
     student_data = st.session_state.student_data
@@ -21,10 +28,9 @@ def student_dashboard():
     with c1:
         header_dashboard()
     with c2:
-        st.markdown(f"<h3 style='color: #31333F;'>Welcome, {student_data['name']} </h3>", unsafe_allow_html=True)
+        st.markdown(f"<h3 style='color: #31333F;'>Welcome, {escape(student_data['name'])}</h3>", unsafe_allow_html=True)
         if st.button("Logout", type='secondary', key='loginbackbtn', shortcut="control+backspace"):
-            st.session_state['is_logged_in'] = False
-            del st.session_state.student_data 
+            logout()
             st.rerun()
 
 
@@ -58,6 +64,9 @@ def student_dashboard():
         if log.get('is_present'):
             stats_map[sid]['attended'] += 1
 
+
+    if not subjects:
+        st.info("You haven't joined any subjects yet. Use the code or link from your teacher.")
 
     cols = st.columns(2)
     for i, sub_node in enumerate(subjects):
@@ -97,24 +106,24 @@ def student_screen():
     if "student_data" in st.session_state:
         student_dashboard()
         return
-    
+
     c1, c2 = st.columns(2, vertical_alignment='center', gap='xxlarge')
     with c1:
         header_dashboard()
     with c2:
         if st.button("Go back to Home", type='secondary', key='loginbackbtn', shortcut="control+backspace"):
-            st.session_state['login_type'] = None
+            go_home()
             st.rerun()
 
     st.markdown("<h2 style='text-align: center; color: #31333F;'>Login using FaceID</h2>", unsafe_allow_html=True)
     st.space()
     st.space()
-    
+
     show_registration = False
     st.markdown("<p style='color: #31333F; font-size: 14px;'>Position your face in the center</p>", unsafe_allow_html=True)
     photo_source = st.camera_input("Position your face in the center", label_visibility="hidden")
     if photo_source:
-        img = np.array(Image.open(photo_source))
+        img = to_array(load_image(photo_source))
 
         with st.spinner('AI is scanning..'):
             detected, all_ids, num_faces = predict_attendance(img)
@@ -133,34 +142,20 @@ def student_screen():
                         st.session_state.is_logged_in = True
                         st.session_state.user_role = 'student'
                         st.session_state.student_data = student
-                        st.toast(f'Welcome Back {student['name']}')
+                        st.toast(f"Welcome back, {student['name']}!")
                         time.sleep(1)
                         st.rerun()
+                    else:
+                        # The cached faces still list a student who was deleted.
+                        train_classifier()
+                        st.warning('This profile no longer exists. Please take the photo again.')
                 else:
                     st.info('Face not recognized! You might be a new student!')
                     show_registration = True
     if show_registration:
-        st.markdown("""
-        <style>
-            div[data-testid="stTextInput"] input {
-                background-color: #ffffff !important;
-                color: #31333F !important;
-                border: 1.5px solid #c8cad4 !important;
-                border-radius: 8px !important;
-            }
-            div[data-testid="stTextInput"] label {
-                color: #31333F !important;
-                font-weight: 600 !important;
-                font-size: 14px !important;
-            }
-            div[data-testid="stTextInput"] input::placeholder {
-                color: #9ea3b0 !important;
-            }
-        </style>
-        """, unsafe_allow_html=True)
         with st.container(border=True):
             st.markdown("<h2 style='color: #31333F;'>Register new Profile</h2>", unsafe_allow_html=True)
-            new_name = st.text_input("Enter your name", placeholder='E.g. Hamza Rizvi')
+            new_name = st.text_input("Enter your name", placeholder='E.g. Hamza Rizvi').strip()
 
             st.markdown("<h4 style='color: #31333F; margin-top: 8px;'>Optional : Voice Enrollment</h4>", unsafe_allow_html=True)
             st.info("Enroll your voice for voice-only attendance")
@@ -176,14 +171,15 @@ def student_screen():
             if st.button('Create Account', type='primary'):
                 if new_name:
                     with st.spinner('Creating profile..'):
-                        img = np.array(Image.open(photo_source))
                         encodings= get_face_embeddings(img)
                         if encodings:
                             face_emb = encodings[0].tolist()
 
                             voice_emb = None
                             if audio_data:
-                                voice_emb = get_voice_embedding(audio_data.read())
+                                voice_emb = get_voice_embedding(audio_data.getvalue())
+                                if voice_emb is None:
+                                    st.toast("Voice profile wasn't saved, but your face profile was.")
 
                             response_data = create_student(new_name, face_embedding=face_emb, voice_embedding=voice_emb)
 
@@ -196,11 +192,10 @@ def student_screen():
                                 time.sleep(1)
                                 st.rerun()
                         else:
-                            st.error('Couldnt capture your facial features for registration')
+                            st.error("Couldn't capture your facial features. Please take the photo again.")
 
                 else:
                     st.warning('Please enter your name!')
 
 
-        
     footer_dashboard()
