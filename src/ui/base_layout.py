@@ -1,7 +1,6 @@
 import streamlit as st
 
 
-
 def style_background_home():
 
     st.markdown("""
@@ -40,7 +39,6 @@ def style_background_dashboard():
     
 
 def style_base_layout():
-# asdasd
     st.markdown("""
         <style>
         @import url('https://fonts.googleapis.com/css2?family=Climate+Crisis:YEAR@1979&display=swap');
@@ -60,7 +58,7 @@ def style_base_layout():
             h1 {
                 font-family: 'Climate Crisis', sans-serif !important;
                 font-size: 3.5rem !important;
-                line-height:1.1 1important;
+                line-height:1.1 !important;
                 margin-bottom:0rem !important;
             }
                 
@@ -106,6 +104,33 @@ def style_base_layout():
 
             button:hover{
                 transform :scale(1.05)}
+
+            button:disabled {
+                opacity: 0.45 !important;
+                transform: none !important;
+            }
+
+            /* Small buttons inside text boxes and dropdowns */
+            div[data-testid="stTextInput"] button,
+            div[data-testid="stSelectbox"] button {
+                background-color: transparent !important;
+                color: #31333F !important;
+                padding: 0 10px !important;
+            }
+
+            div[data-testid="stTextInput"] input {
+                background-color: #ffffff !important;
+                color: #31333F !important;
+            }
+
+            div[data-testid="stTextInput"] input::placeholder {
+                color: #6b7080 !important;
+            }
+
+            div[data-testid="stTextInput"] label {
+                color: #31333F !important;
+                font-weight: 600 !important;
+            }
         </style>  
 
                 """

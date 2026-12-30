@@ -1,0 +1,4 @@
+# The app draws its own light backgrounds, so keep text readable for dark-mode visitors.
+[theme]
+base = "light"
+primaryColor = "#5865F2"
