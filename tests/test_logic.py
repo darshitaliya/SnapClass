@@ -1,4 +1,6 @@
 import io
+import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -61,6 +63,24 @@ def test_identify_speaker():
     voices = {1: [1.0, 0.0], 2: [0.0, 1.0]}
     assert voice_pipeline.identify_speaker(np.array([0.9, 0.1]), voices)[0] == 1
     assert voice_pipeline.identify_speaker(np.array([0.5, 0.5]), voices)[0] is None
+
+
+def test_voice_model_loads_on_new_pytorch(monkeypatch):
+    """Newer PyTorch only reads Resemblyzer's model with weights_only=False."""
+    seen = {}
+
+    def load(path, weights_only=True):
+        seen["weights_only"] = weights_only
+
+    torch = SimpleNamespace(load=load)
+    encoder = SimpleNamespace(VoiceEncoder=lambda device: torch.load("model.pt"))
+    monkeypatch.setitem(sys.modules, "torch", torch)
+    monkeypatch.setitem(sys.modules, "resemblyzer", encoder)
+    voice_pipeline.load_voice_encoder.clear()
+    voice_pipeline.load_voice_encoder()
+    voice_pipeline.load_voice_encoder.clear()
+    assert seen == {"weights_only": False}
+    assert torch.load is load
 
 
 def test_failed_voice_analysis_is_not_an_empty_class(monkeypatch):

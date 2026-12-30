@@ -1,4 +1,5 @@
 import io
+from functools import partial
 
 import librosa
 import numpy as np
@@ -8,9 +9,17 @@ import streamlit as st
 @st.cache_resource
 def load_voice_encoder():
     # Import the optional voice-recognition dependency only when this feature is used.
+    import torch
     from resemblyzer import VoiceEncoder
 
-    return VoiceEncoder()
+    # Resemblyzer ships its model in an old format that PyTorch 2.6+ refuses to read
+    # by default. The file comes from the installed package itself, so it is trusted.
+    original_load = torch.load
+    torch.load = partial(original_load, weights_only=False)
+    try:
+        return VoiceEncoder("cpu")
+    finally:
+        torch.load = original_load
 
 
 def _preprocess_wav(audio):

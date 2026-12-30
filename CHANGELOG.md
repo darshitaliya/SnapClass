@@ -6,6 +6,7 @@
 
 - "Register Instead" now works on the first click.
 - "Go back to Home" now works after opening a join link.
+- Voice recognition works again with PyTorch 2.6 and newer.
 - Voice attendance no longer crashes when nothing was recorded, and a failed analysis no longer marks everyone absent.
 - Voice results can no longer be saved to a different subject.
 - Entering an unknown subject code now shows an error.
